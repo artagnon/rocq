@@ -1135,6 +1135,14 @@ let whd_zeta = red_of_state_red ~delta:false whd_zeta_state
 (*                   Reduction Functions                                    *)
 (****************************************************************************)
 
+let unshare_env env =
+  (* Unset the sharing flag to get a call-by-name reduction, as performed by
+     the engine machine of [whd_state_gen]. This matters for the shape of the
+     generated term: with call-by-need, copies of a subterm shared with the
+     head would come out reduced too. *)
+  Environ.set_typing_flags
+    { (Environ.typing_flags env) with Declarations.share_reduction = false } env
+
 (* Replacing defined evars for error messages *)
 let whd_evar = Evarutil.whd_evar
 let nf_evar = Evarutil.nf_evar
@@ -1145,7 +1153,7 @@ let nf_evar = Evarutil.nf_evar
 let clos_norm_flags flgs env sigma t =
   try
     EConstr.of_constr (CClosure.norm_term
-      (Evarutil.create_clos_infos env sigma flgs)
+      (Evarutil.create_clos_infos (unshare_env env) sigma flgs)
       (CClosure.create_tab ())
       (Esubst.subs_id 0, UVars.Instance.empty) (EConstr.Unsafe.to_constr t))
   with e when is_sync_anomaly e ->
@@ -1155,7 +1163,7 @@ let clos_norm_flags flgs env sigma t =
 let clos_whd_flags flgs env sigma t =
   try
     EConstr.of_constr (CClosure.whd_val
-      (Evarutil.create_clos_infos env sigma flgs)
+      (Evarutil.create_clos_infos (unshare_env env) sigma flgs)
       (CClosure.create_tab ())
       (CClosure.inject (EConstr.Unsafe.to_constr t)))
   with e when is_sync_anomaly e ->
@@ -1178,14 +1186,6 @@ let whnf_nodelta_shortcut x =
     | _ -> false
   in
   is_whnf (EConstr.Unsafe.to_constr x)
-
-let unshare_env env =
-  (* Unset the sharing flag to get a call-by-name reduction, as performed by
-     the engine machine of [whd_state_gen]. This matters for the shape of the
-     generated term: with call-by-need, copies of a subterm shared with the
-     head would come out reduced too. *)
-  Environ.set_typing_flags
-    { (Environ.typing_flags env) with Declarations.share_reduction = false } env
 
 let whd_all ?metas env sigma x =
   match metas with
